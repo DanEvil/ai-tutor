@@ -1,0 +1,40 @@
+{
+  "name": "impulse-ai-tutor",
+  "version": "0.0.1",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "prebuild": "rm -rf apps/web/.next/standalone/node_modules apps/web/.next/standalone/apps/web/node_modules apps/mobile/android/app/src/main/assets/public/node_modules apps/mobile/android/app/src/main/assets/public/apps/web/node_modules apps/mobile/ios/App/App/public/node_modules apps/mobile/ios/App/App/public/apps/web/node_modules 2>/dev/null || true",
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "turbo run db:generate",
+    "db:push": "turbo run db:push",
+    "db:migrate": "turbo run db:migrate",
+    "mobile:build": "turbo run mobile:build --filter=mobile",
+    "mobile:sync": "turbo run mobile:sync --filter=mobile",
+    "desktop:build": "turbo run desktop:build --filter=desktop",
+    "desktop:package": "turbo run desktop:package --filter=desktop",
+    "desktop:make": "turbo run desktop:make --filter=desktop",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md}\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "prettier": "^3.3.0",
+    "tailwindcss": "^4.0.0",
+    "turbo": "^2.0.0",
+    "typescript": "^5.6.0"
+  },
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0"
+  }
+}

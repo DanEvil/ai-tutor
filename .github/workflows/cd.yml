@@ -1,0 +1,451 @@
+name: CD
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., 1.0.0)'
+        required: true
+        type: string
+
+env:
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+  NODE_VERSION: '22'
+  PNPM_VERSION: '9.12.0'
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  prepare-release:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get-version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get version
+        id: get-version
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            VERSION="${{ github.event.release.tag_name }}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Update package versions
+        run: |
+          pnpm version ${{ steps.get-version.outputs.version }} --no-git-tag-version -w
+        env:
+          PNPM_CONFIG_SCRIPTS_PREPEND_NODE_PATH: true
+
+      - name: Commit version bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: release v${{ steps.get-version.outputs.version }}" || true
+          git push origin HEAD:${{ github.ref_name }} || true
+
+  build-web:
+    name: Build Web (PWA)
+    runs-on: ubuntu-latest
+    needs: prepare-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+        working-directory: ./apps/web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Build web app
+        run: pnpm build
+        working-directory: ./apps/web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          BCRYPT_PEPPER: ${{ secrets.BCRYPT_PEPPER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          YOOKASSA_SHOP_ID: ${{ secrets.YOOKASSA_SHOP_ID }}
+          YOOKASSA_SECRET_KEY: ${{ secrets.YOOKASSA_SECRET_KEY }}
+          YOOKASSA_WEBHOOK_SECRET: ${{ secrets.YOOKASSA_WEBHOOK_SECRET }}
+          NEXT_PUBLIC_APP_URL: https://aitutor.ru
+          NEXT_PUBLIC_WS_URL: wss://aitutor.ru
+
+      - name: Create web deployment package
+        run: |
+          tar -czf web-${{ needs.prepare-release.outputs.version }}.tar.gz \
+            -C apps/web/.next/standalone . \
+            --exclude=node_modules/.cache
+
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-release
+          path: web-${{ needs.prepare-release.outputs.version }}.tar.gz
+          retention-days: 30
+
+  build-mobile-android:
+    name: Build Mobile Android (APK/AAB)
+    runs-on: ubuntu-latest
+    needs: prepare-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web for mobile
+        run: pnpm build
+        working-directory: ./apps/web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          BCRYPT_PEPPER: ${{ secrets.BCRYPT_PEPPER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          YOOKASSA_SHOP_ID: ${{ secrets.YOOKASSA_SHOP_ID }}
+          YOOKASSA_SECRET_KEY: ${{ secrets.YOOKASSA_SECRET_KEY }}
+          YOOKASSA_WEBHOOK_SECRET: ${{ secrets.YOOKASSA_WEBHOOK_SECRET }}
+
+      - name: Sync Capacitor Android
+        run: pnpm build
+        working-directory: ./apps/mobile
+
+      - name: Build Android APK
+        run: |
+          ./gradlew assembleRelease
+        working-directory: ./apps/mobile/android
+        env:
+          CSC_LINK: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CSC_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+      - name: Build Android AAB
+        run: |
+          ./gradlew bundleRelease
+        working-directory: ./apps/mobile/android
+        env:
+          CSC_LINK: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CSC_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Upload Android AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-aab
+          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+  build-mobile-ios:
+    name: Build Mobile iOS (IPA)
+    runs-on: macos-latest
+    needs: prepare-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.0'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web for mobile
+        run: pnpm build
+        working-directory: ./apps/web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          BCRYPT_PEPPER: ${{ secrets.BCRYPT_PEPPER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          YOOKASSA_SHOP_ID: ${{ secrets.YOOKASSA_SHOP_ID }}
+          YOOKASSA_SECRET_KEY: ${{ secrets.YOOKASSA_SECRET_KEY }}
+          YOOKASSA_WEBHOOK_SECRET: ${{ secrets.YOOKASSA_WEBHOOK_SECRET }}
+
+      - name: Install CocoaPods
+        run: pod install
+        working-directory: ./apps/mobile/ios/App
+
+      - name: Sync Capacitor iOS
+        run: pnpm sync
+        working-directory: ./apps/mobile
+
+      - name: Build iOS IPA
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -archivePath build/App.xcarchive \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="${{ secrets.IOS_CODE_SIGN_IDENTITY }}" \
+            PROVISIONING_PROFILE="${{ secrets.IOS_PROVISIONING_PROFILE }}" \
+            archive
+        working-directory: ./apps/mobile/ios/App
+
+      - name: Export IPA
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath build/App.xcarchive \
+            -exportPath build/ipa \
+            -exportOptionsPlist ExportOptions.plist
+        working-directory: ./apps/mobile/ios/App
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: apps/mobile/ios/App/build/ipa/App.ipa
+          retention-days: 30
+
+  build-desktop:
+    name: Build Desktop (Electron)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    needs: prepare-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web for desktop
+        run: pnpm build
+        working-directory: ./apps/web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          BCRYPT_PEPPER: ${{ secrets.BCRYPT_PEPPER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          YOOKASSA_SHOP_ID: ${{ secrets.YOOKASSA_SHOP_ID }}
+          YOOKASSA_SECRET_KEY: ${{ secrets.YOOKASSA_SECRET_KEY }}
+          YOOKASSA_WEBHOOK_SECRET: ${{ secrets.YOOKASSA_WEBHOOK_SECRET }}
+
+      - name: Build Electron app
+        run: pnpm build
+        working-directory: ./apps/desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.WINDOWS_CERT_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: desktop-windows
+          path: apps/desktop/out/make/squirrel.windows/x64/*.exe
+          retention-days: 30
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: desktop-macos
+          path: |
+            apps/desktop/out/make/dmg/x64/*.dmg
+            apps/desktop/out/make/zip/darwin/x64/*.zip
+          retention-days: 30
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: desktop-linux
+          path: |
+            apps/desktop/out/make/deb/x64/*.deb
+            apps/desktop/out/make/rpm/x64/*.rpm
+            apps/desktop/out/make/zip/linux/x64/*.zip
+          retention-days: 30
+
+  build-docker:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: prepare-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web for docker
+        run: pnpm build
+        working-directory: ./apps/web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          BCRYPT_PEPPER: ${{ secrets.BCRYPT_PEPPER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          YOOKASSA_SHOP_ID: ${{ secrets.YOOKASSA_SHOP_ID }}
+          YOOKASSA_SECRET_KEY: ${{ secrets.YOOKASSA_SECRET_KEY }}
+          YOOKASSA_WEBHOOK_SECRET: ${{ secrets.YOOKASSA_WEBHOOK_SECRET }}
+          NEXT_PUBLIC_APP_URL: https://aitutor.ru
+          NEXT_PUBLIC_WS_URL: wss://aitutor.ru
+
+      - name: Build Docker image (web)
+        run: |
+          docker build -t aitutor/web:${{ needs.prepare-release.outputs.version }} -f apps/web/Dockerfile ./apps/web
+          docker save aitutor/web:${{ needs.prepare-release.outputs.version }} | gzip > web-docker-${{ needs.prepare-release.outputs.version }}.tar.gz
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-web
+          path: web-docker-${{ needs.prepare-release.outputs.version }}.tar.gz
+          retention-days: 30
+
+  publish-release:
+    name: Publish Release
+    runs-on: ubuntu-latest
+    needs: [prepare-release, build-web, build-mobile-android, build-mobile-ios, build-desktop, build-docker]
+    if: github.event_name == 'release'
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ./release-assets
+          pattern: web-release, android-apk, android-aab, ios-ipa, desktop-windows, desktop-macos, desktop-linux, docker-web
+
+      - name: List downloaded assets
+        run: find ./release-assets -type f -name "*.tar.gz" -o -name "*.apk" -o -name "*.aab" -o -name "*.ipa" -o -name "*.exe" -o -name "*.dmg" -o -name "*.deb" -o -name "*.rpm" -o -name "*.zip" | sort
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ./release-assets/**/*.tar.gz
+            ./release-assets/**/*.apk
+            ./release-assets/**/*.aab
+            ./release-assets/**/*.ipa
+            ./release-assets/**/*.exe
+            ./release-assets/**/*.dmg
+            ./release-assets/**/*.deb
+            ./release-assets/**/*.rpm
+            ./release-assets/**/*.zip
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Notify deployment
+        run: |
+          echo "Release v${{ needs.prepare-release.outputs.version }} published successfully!"
+          echo "Assets: Web PWA, Android APK/AAB, iOS IPA, Windows/macOS/Linux Electron apps, Docker images"

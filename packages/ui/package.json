@@ -1,0 +1,84 @@
+{
+  "name": "@impulse/ui",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./components/Button": {
+      "types": "./dist/components/Button.d.ts",
+      "import": "./dist/components/Button.js",
+      "require": "./dist/components/Button.js"
+    },
+    "./components/ImpCharacter": {
+      "types": "./dist/components/ImpCharacter.d.ts",
+      "import": "./dist/components/ImpCharacter.js",
+      "require": "./dist/components/ImpCharacter.js"
+    },
+    "./components/Input": {
+      "types": "./dist/components/Input.d.ts",
+      "import": "./dist/components/Input.js",
+      "require": "./dist/components/Input.js"
+    },
+    "./components/Select": {
+      "types": "./dist/components/Select.d.ts",
+      "import": "./dist/components/Select.js",
+      "require": "./dist/components/Select.js"
+    },
+    "./components/Chip": {
+      "types": "./dist/components/Chip.d.ts",
+      "import": "./dist/components/Chip.js",
+      "require": "./dist/components/Chip.js"
+    },
+    "./components/Card": {
+      "types": "./dist/components/Card.d.ts",
+      "import": "./dist/components/Card.js",
+      "require": "./dist/components/Card.js"
+    },
+    "./components/Badge": {
+      "types": "./dist/components/Badge.d.ts",
+      "import": "./dist/components/Badge.js",
+      "require": "./dist/components/Badge.js"
+    },
+    "./components/Avatar": {
+      "types": "./dist/components/Avatar.d.ts",
+      "import": "./dist/components/Avatar.js",
+      "require": "./dist/components/Avatar.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
+  },
+  "dependencies": {
+    "@impulse/shared": "workspace:*",
+    "clsx": "^2.1.0",
+    "tailwind-merge": "^2.3.0",
+    "lucide-react": "^0.460.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "typescript": "^5.4.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.0",
+    "@storybook/react": "^8.0.0",
+    "@storybook/react-vite": "^8.0.0",
+    "storybook": "^8.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0"
+  }
+}

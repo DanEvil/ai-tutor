@@ -1,0 +1,48 @@
+package com.aitutor.app
+
+import android.os.Bundle
+import android.webkit.WebSettings
+import android.webkit.WebView
+import com.capacitorjs.plugins.capacitor.BridgeActivity
+import com.capacitorjs.plugins.capacitor.CapacitorBridge
+import com.getcapacitor.Plugin
+
+class MainActivity : BridgeActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Enable mixed content for development
+        val bridge = this.bridge ?: return
+        bridge.webView?.settings?.apply {
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            domStorageEnabled = true
+            databaseEnabled = true
+            setAppCacheEnabled(true)
+            cacheMode = WebSettings.LOAD_DEFAULT
+            javaScriptEnabled = true
+            allowFileAccess = true
+            allowContentAccess = true
+            allowFileAccessFromFileURLs = true
+            allowUniversalAccessFromFileURLs = true
+            mediaPlaybackRequiresUserGesture = false
+        }
+
+        // Register custom plugins if needed
+        // bridge.registerPlugin(MyCustomPlugin::class.java)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Handle permission results for Capacitor plugins
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Handle deep links
+        if (intent.data != null) {
+            val bridge = this.bridge ?: return
+            bridge.handleDeepLink(intent.data.toString())
+        }
+    }
+}

@@ -1,0 +1,90 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Testing
+coverage
+
+# Next.js
+.next/
+out/
+build
+
+# Production
+dist
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Vercel
+.vercel
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Turbo
+.turbo
+
+# Logs
+logs
+*.log
+
+# OS
+Thumbs.db
+
+# Android
+apps/mobile/android/app/build
+apps/mobile/android/.gradle
+apps/mobile/android/local.properties
+apps/mobile/android/gradle.properties
+apps/mobile/android/captures
+apps/mobile/android/*.apk
+apps/mobile/android/*.aab
+
+# iOS
+apps/mobile/ios/App/build
+apps/mobile/ios/App/Pods
+apps/mobile/ios/App/*.xcworkspace
+apps/mobile/ios/App/Podfile.lock
+
+# Electron
+apps/desktop/out
+apps/desktop/dist
+apps/desktop/*.exe
+apps/desktop/*.dmg
+apps/desktop/*.deb
+apps/desktop/*.rpm
+apps/desktop/*.AppImage
+
+# Prisma
+apps/web/prisma/migrations/.migration_lock.toml
+
+# Generated
+apps/web/public/icons
+apps/desktop/resources/icon.png
+apps/desktop/resources/icon-tray.png
+
+# Cache
+.cache
+.eslintcache

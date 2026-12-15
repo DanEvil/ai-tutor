@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- App Identity -->
+    <key>CFBundleDisplayName</key>
+    <string>AI Репетитор</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.aitutor.app</string>
+    <key>CFBundleName</key>
+    <string>AI Репетитор</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+
+    <!-- iOS Deployment Target -->
+    <key>MinimumOSVersion</key>
+    <string>16.0</string>
+
+    <!-- Permissions -->
+    <key>NSCameraUsageDescription</key>
+    <string>Для фото заданий и профиля</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Для голосовых ответов в уроках</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Для сохранения сертификатов и достижений</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Для выбора фото профиля</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Для определения часового пояса</string>
+
+    <!-- Capacitor Settings -->
+    <key>CAPACITOR_IOS_WEBVIEW_DEBUG</key>
+    <false/>
+    <key>CAPACITOR_IOS_SCHEME</key>
+    <string>aitutor</string>
+
+    <!-- Background Modes -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>remote-notification</string>
+        <string>background-fetch</string>
+        <string>background-processing</string>
+    </array>
+
+    <!-- Push Notifications -->
+    <key>APSEnvironment</key>
+    <string>production</string>
+
+    <!-- App Transport Security -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <true/>
+        <key>NSExceptionDomains</key>
+        <dict>
+            <key>aitutor.ru</key>
+            <dict>
+                <key>NSIncludesSubdomains</key>
+                <true/>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+            </dict>
+        </dict>
+    </dict>
+
+    <!-- Supported Interface Orientations -->
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    </array>
+
+    <!-- Launch Screen -->
+    <key>UILaunchScreen</key>
+    <dict/>
+</dict>
+</plist>

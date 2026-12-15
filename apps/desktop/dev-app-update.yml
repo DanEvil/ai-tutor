@@ -1,0 +1,7 @@
+# Development update configuration
+# This file allows electron-updater to check for updates in development mode
+# Copy this to the app root when running in development
+
+provider: generic
+url: http://localhost:3001/updates/
+channel: latest

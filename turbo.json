@@ -1,0 +1,51 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "outputs": ["dist/**", ".next/**", "build/**"],
+      "cache": true
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "test": {
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "lint": {
+      "cache": true
+    },
+    "typecheck": {
+      "cache": true
+    },
+    "db:generate": {
+      "cache": true
+    },
+    "db:push": {
+      "cache": false
+    },
+    "db:migrate": {
+      "cache": false
+    },
+    "mobile:build": {
+      "cache": false
+    },
+    "mobile:sync": {
+      "dependsOn": ["mobile:build"],
+      "cache": false
+    },
+    "desktop:build": {
+      "cache": false
+    },
+    "desktop:package": {
+      "dependsOn": ["desktop:build"],
+      "cache": false
+    },
+    "desktop:make": {
+      "dependsOn": ["desktop:package"],
+      "cache": false
+    }
+  },
+  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "BCRYPT_PEPPER", "OPENAI_API_KEY", "YOOKASSA_SHOP_ID", "YOOKASSA_SECRET_KEY", "YOOKASSA_WEBHOOK_SECRET"]
+}

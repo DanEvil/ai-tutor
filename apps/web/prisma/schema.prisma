@@ -1,0 +1,416 @@
+// Prisma Schema for Импульс — ИИ-репетитор
+// Run: pnpm db:generate && pnpm db:push
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum UserRole {
+  STUDENT
+  PARENT
+  ADMIN
+  MODERATOR
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+  PAUSED
+  EXPIRED
+}
+
+enum SubscriptionPlan {
+  FREE
+  BASIC
+  FAMILY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELED
+  REFUNDED
+}
+
+enum LessonStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TEXT_INPUT
+  NUMBER_INPUT
+  VOICE_INPUT
+  DRAG_DROP
+  MATCHING
+  ORDERING
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+  ADAPTIVE
+}
+
+enum Subject {
+  MATH
+  PHYSICS
+  RUSSIAN
+  INFORMATICS
+  CHEMISTRY
+  BIOLOGY
+  HISTORY
+  SOCIAL_STUDIES
+  GEOGRAPHY
+  ENGLISH
+}
+
+enum Grade {
+  GRADE_5
+  GRADE_6
+  GRADE_7
+  GRADE_8
+  GRADE_9
+  GRADE_10
+  GRADE_11
+}
+
+enum Goal {
+  CATCH_UP
+  EXAM_PREP
+  OLYMPIAD
+  MAINTAIN
+}
+
+// ============================================
+// MODELS
+// ============================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  phone         String?   @unique
+  passwordHash  String?
+  name          String
+  avatar        String?
+  role          UserRole  @default(STUDENT)
+  grade         Grade?
+  goal          Goal?
+  selectedSubjects Subject[]
+  isEmailVerified Boolean  @default(false)
+  isPhoneVerified Boolean  @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+
+  // Relations
+  subscription      Subscription?
+  payments          Payment[]
+  progress          UserProgress[]
+  lessonAttempts    LessonAttempt[]
+  achievements      UserAchievement[]
+  sessions          Session[]
+  auditLogs         AuditLog[]
+  blogPosts         BlogPost[]
+  parentChildren    User[]         @relation("ParentChild")
+  parent            User?          @relation("ParentChild", fields: [parentId], references: [id])
+  parentId        String?
+
+  @@index([email])
+  @@index([phone])
+  @@index([parentId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+}
+
+model Subscription {
+  id                    String             @id @default(cuid())
+  userId                String             @unique
+  plan                  SubscriptionPlan   @default(FREE)
+  status                SubscriptionStatus @default(ACTIVE)
+  yookassaCustomerId    String?
+  yookassaSubscriptionId String?
+  currentPeriodStart    DateTime
+  currentPeriodEnd      DateTime
+  cancelAtPeriodEnd     Boolean            @default(false)
+  canceledAt            DateTime?
+  trialEnd              DateTime?
+  metadata              Json?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+
+  @@index([yookassaCustomerId])
+  @@index([yookassaSubscriptionId])
+  @@index([status])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  userId            String
+  subscriptionId    String?
+  yookassaPaymentId String        @unique
+  amount            Int           // in kopecks
+  currency          String        @default("RUB")
+  status            PaymentStatus @default(PENDING)
+  description       String?
+  metadata          Json?
+  receiptSent       Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  paidAt            DateTime?
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([yookassaPaymentId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SubjectContent {
+  id          String   @id @default(cuid())
+  subject     Subject
+  grade       Grade
+  topic       String
+  subtopic    String?
+  order       Int
+  title       String
+  description String?
+  content     Json     // MDX content, interactive elements, etc.
+  difficulty  Difficulty @default(ADAPTIVE)
+  estimatedMinutes Int @default(15)
+  prerequisites String[] // topic IDs
+  tags        String[]
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions   Question[]
+  userProgress UserProgress[]
+
+  @@unique([subject, grade, topic, subtopic])
+  @@index([subject, grade])
+  @@index([isPublished])
+}
+
+model Question {
+  id              String       @id @default(cuid())
+  subjectContentId String
+  type            QuestionType
+  prompt          String       // Question text (MDX supported)
+  options         Json?        // For multiple choice, matching, etc.
+  correctAnswer   Json         // Flexible answer format
+  explanation     String?      // MDX explanation
+  hints           Json?        // Array of progressive hints
+  difficulty      Difficulty   @default(MEDIUM)
+  points          Int          @default(10)
+  timeLimitSeconds Int?        // Optional time limit
+  order           Int
+  tags            String[]
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  subjectContent SubjectContent @relation(fields: [subjectContentId], references: [id], onDelete: Cascade)
+  attempts       LessonAttempt[]
+
+  @@index([subjectContentId])
+  @@index([type])
+  @@index([difficulty])
+}
+
+model UserProgress {
+  id                  String   @id @default(cuid())
+  userId              String
+  subjectContentId    String
+  status              LessonStatus @default(NOT_STARTED)
+  score               Int?     // 0-100
+  timeSpentSeconds    Int      @default(0)
+  attemptsCount       Int      @default(0)
+  lastAttemptAt       DateTime?
+  completedAt         DateTime?
+  masteryLevel        Float    @default(0) // 0-1
+  metadata            Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectContent   SubjectContent   @relation(fields: [subjectContentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectContentId])
+  @@index([userId, status])
+  @@index([subjectContentId])
+}
+
+model LessonAttempt {
+  id               String   @id @default(cuid())
+  userId           String
+  questionId       String
+  userAnswer       Json
+  isCorrect        Boolean
+  score            Int      // Points earned
+  timeSpentSeconds Int
+  hintsUsed        Int      @default(0)
+  metadata         Json?
+  createdAt        DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([questionId])
+  @@index([isCorrect])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  key         String   @unique // e.g., "first_lesson", "streak_7", "math_master"
+  name        String
+  description String
+  icon        String
+  category    String   // "progress", "streak", "mastery", "special"
+  condition   Json     // Logic for unlocking
+  points      Int      @default(0)
+  isSecret    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+  metadata      Json?
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  oldData   Json?
+  newData   Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model WebhookEvent {
+  id              String   @id @default(cuid())
+  yookassaEventId String   @unique
+  eventType       String
+  payload         Json
+  processed       Boolean  @default(false)
+  processedAt     DateTime?
+  error           String?
+  createdAt       DateTime @default(now())
+
+  @@index([eventType])
+  @@index([processed])
+  @@index([createdAt])
+}
+
+// ============================================
+// SEO & CONTENT MODELS
+// ============================================
+
+model Page {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  description String?
+  content   Json     // Blocks for page builder
+  isPublished Boolean @default(false)
+  metaTitle String?
+  metaDescription String?
+  ogImage   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+  @@index([isPublished])
+}
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String
+  content     Json     // MDX content
+  authorId    String
+  coverImage  String?
+  tags        String[]
+  isPublished Boolean  @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([slug])
+  @@index([isPublished])
+  @@index([publishedAt])
+}
+
+model FAQ {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String   // MDX supported
+  category  String
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category, order])
+  @@index([isActive])
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@impulse/payments",
+  "version": "0.0.1",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./yookassa": {
+      "types": "./dist/yookassa/index.d.ts",
+      "import": "./dist/yookassa/index.js",
+      "require": "./dist/yookassa/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@impulse/shared": "workspace:*",
+    "@webzaytsev/yookassa-ts-sdk": "^3.5.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0",
+    "@types/node": "^22.0.0"
+  }
+}
